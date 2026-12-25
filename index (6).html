@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bikin CV Gratis</title>
+<meta name="theme-color" content="#0f172a">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f9;color:#0f172a;font:16px/1.55 "Plus Jakarta Sans",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+header{background:#0f172a;color:#fff;padding:calc(env(safe-area-inset-top,0px) + 32px) max(16px,calc(50% - 344px)) 72px}
+header h1{margin:0 0 8px;font-size:clamp(1.6rem,6vw,2.3rem);line-height:1.2;font-weight:800}header p{margin:0;color:#cbd5e1}
+main{max-width:720px;margin:-48px auto 0;padding:0 16px calc(env(safe-area-inset-bottom,0px) + 48px)}
+section{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:clamp(16px,4vw,26px);margin-bottom:14px;box-shadow:0 4px 16px #0f172a0d}
+h2{font-size:1.1rem;margin:0 0 14px;font-weight:800}
+label{display:block;margin-bottom:12px;font-size:.9rem;font-weight:600;color:#334155}
+input,textarea{display:block;width:100%;margin-top:5px;padding:12px;font:400 16px "Plus Jakarta Sans",system-ui,sans-serif;color:#0f172a;background:#fff;border:1px solid #cbd5e1;border-radius:9px}
+textarea{min-height:90px;resize:vertical}input:focus,textarea:focus{outline:2px solid #2563eb;border-color:transparent}
+button{font:600 .95rem "Plus Jakarta Sans",system-ui,sans-serif;min-height:46px;padding:10px 18px;border:0;border-radius:9px;background:#2563eb;color:#fff;cursor:pointer;margin:4px 6px 4px 0}
+button:disabled{opacity:.5}button:focus-visible{outline:3px solid #93c5fd}
+#req,#ver,#send{width:100%}
+.item{border-bottom:1px solid #e2e8f0;margin-bottom:14px;padding-bottom:8px}
+.note{background:#f1f5f9;border-radius:10px;padding:14px;font-size:.9rem;margin-bottom:16px}
+#tpls{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}
+#tpls button{background:#fff;color:#0f172a;border:2px solid #e2e8f0;padding:5px;margin:0;font-size:.75rem}
+#tpls button[aria-pressed=true]{border-color:#2563eb;background:#eff6ff}
+svg{width:100%;height:auto;display:block}#big{max-width:400px;margin:16px auto 0;border:1px solid #e2e8f0;box-shadow:0 8px 24px #0f172a1f}
+.doc{border:1px dashed #cbd5e1;border-radius:10px;padding:14px;margin-bottom:10px}
+.doc label{display:inline-block;background:#eff6ff;color:#1d4ed8;border-radius:9px;padding:11px 14px;margin:8px 8px 4px 0;cursor:pointer}
+.doc input{position:absolute;opacity:0;width:1px}.doc label:focus-within{outline:2px solid #2563eb}.doc small{display:block;overflow-wrap:anywhere}
+.doc button,.item button{background:none;color:#b91c1c;border:1px solid #fecaca;min-height:40px}
+[hidden]{display:none!important}#msg{position:sticky;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);background:#0f172a;color:#fff;padding:12px 14px;border-radius:10px}#msg:empty{display:none}
+</style></head><body><header><h1>CV profesional, jadi dalam hitungan menit</h1><p>Isi data, pilih desain, lampirkan dokumen. Semuanya jadi satu PDF di email kamu.</p></header><main>
+
+<section id="login">
+<h2>Daftar atau masuk pakai email</h2>
+<div class="note"><b>🔒 Aman dipakai</b><br>Web ini tidak meminta password email kamu dan tidak bisa membuka isi email, galeri, atau data pribadi lain di HP kamu. Yang diproses hanya data dan file yang kamu masukkan sendiri.<br><br><b>📩 Hasil dikirim ke email terdaftar</b><br>CV beserta dokumen lampiran dikirim sebagai satu PDF lewat akun Google pengelola, sehingga salinannya bisa terlihat di folder terkirim pengelola.</div>
+<label>Email<input id="email" type="email" autocomplete="email"></label><button id="req">Kirim kode</button>
+<div id="otpbox" hidden><label>Kode 6 angka dari email<input id="otp" inputmode="numeric" maxlength="6"></label><button id="ver">Masuk</button></div>
+</section>
+<div id="app" hidden>
+<section><h2>Pilih template</h2><div id="tpls"></div><div id="big"></div></section>
+<div id="form"></div>
+<section><h2>Dokumen tambahan (boleh dilewati)</h2><div id="docs"></div></section>
+<section><p>PDF dikirim ke <b id="who">email terdaftar</b>.</p><button id="send">Kirim CV ke email saya</button></section>
+</div>
+<p id="msg" role="status"></p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script>
+// Tempel URL Web App Apps Script di sini. Kalau kosong = mode coba tanpa login.
+const API='';
+const $=s=>document.querySelector(s),say=t=>$('#msg').textContent=t;
+const el=(t,p,par)=>{const e=Object.assign(document.createElement(t),p);par&&par.append(e);return e};
+let token='',d={kerja:[{}],didik:[{}]},files={};
+try{d=JSON.parse(localStorage.cvdata)||d}catch(e){}
+const save=()=>{try{localStorage.cvdata=JSON.stringify(d)}catch(e){}};
+
+async function api(body){const r=await fetch(API,{method:'POST',body:JSON.stringify(body)});const j=await r.json();if(!j.ok)throw Error(j.error);return j}
+const run=(btn,fn)=>$(btn).onclick=async()=>{$(btn).disabled=true;say('Sebentar...');try{await fn()}catch(e){say('Gagal: '+e.message)}$(btn).disabled=false};
+const enter=()=>{$('#who').textContent=$('#email').value.trim()||'email terdaftar';$('#login').hidden=true;$('#app').hidden=false};
+run('#req',async()=>{await api({action:'otp',email:$('#email').value.trim()});$('#otpbox').hidden=false;say('Kode terkirim. Cek inbox atau spam.')});
+run('#ver',async()=>{token=(await api({action:'verify',email:$('#email').value.trim(),code:$('#otp').value.trim()})).token;enter();say('')});
+if(!API){$('#req').disabled=true;say('Layanan belum aktif. Coba lagi nanti.')}
+
+function field(p,o,k,label,area){const i=el(area?'textarea':'input',{value:o[k]||''},el('label',{textContent:label},p));i.oninput=()=>{o[k]=i.value;save()}}
+const groups=[['Data diri',[['nama','Nama lengkap'],['ttl','Tempat, tanggal lahir'],['jk','Jenis kelamin'],['status','Status perkawinan'],['agama','Agama (opsional)']]],['Kontak dan media sosial',[['alamat','Alamat'],['hp','Nomor HP'],['mail','Email di CV'],['sosmed','Instagram / TikTok / LinkedIn (satu per baris)',1]]],['Tentang saya',[['tentang','Ceritakan diri kamu',1]]]];
+const lists={kerja:['Pengalaman kerja',['Jabatan','Perusahaan','Periode','Tugas (satu per baris)']],didik:['Pendidikan',['Sekolah / kampus','Jurusan','Tahun','Keterangan']]};
+function form(){const f=$('#form');f.textContent='';
+ const box=t=>{const s=el('section',{},f);el('h2',{textContent:t},s);return s};
+ const photo=box('Foto');el('input',{type:'file',accept:'image/*',onchange:e=>files.foto=e.target.files[0]},photo);
+ groups.forEach(([t,fs])=>{const s=box(t);fs.forEach(x=>field(s,d,...x))});
+ for(const[k,[t,l]]of Object.entries(lists)){const s=box(t);d[k].forEach((it,n)=>{const w=el('div',{className:'item'},s);l.forEach((x,j)=>field(w,it,'f'+j,x,j===3));el('button',{textContent:'Hapus',onclick:()=>{d[k].splice(n,1);save();form()}},w)});el('button',{textContent:'Tambah '+t.toLowerCase(),onclick:()=>{d[k].push({});form()}},s)}
+ field(box('Keahlian'),d,'skill','Satu per baris, nilai 0-100 opsional. Contoh: Ms Excel:85',1);
+}
+form();
+for(const[k,t]of [['ktp','KTP'],['sim','SIM'],['ijazah','Fotocopy ijazah terakhir'],['lain','Paklaring, sertifikat, dll']]){
+ const box=el('div',{className:'doc'},$('#docs'));el('b',{textContent:t},box);el('br',{},box);let info;
+ for(const[n,acc]of [['📷 Pilih foto','image/*'],['📄 Pilih PDF','application/pdf']]){const l=el('label',{textContent:n},box);el('input',{type:'file',accept:acc,multiple:k==='lain',onchange:e=>{const f=[...e.target.files];if(!f.length)return;files[k]=k==='lain'?[...(files[k]||[]),...f]:f;info.textContent='✓ '+files[k].map(x=>x.name).join(', ');e.target.value=''}},l)}
+ info=el('small',{},box);el('button',{textContent:'Hapus',onclick:()=>{delete files[k];info.textContent=''}},box)}
+
+const T={navy:['Navy','#14244a','left'],marun:['Marun','#61172a','left'],hijau:['Hijau','#14493a','right'],modern:['Modern','#1d5c8f','top'],ats:['Klasik ATS','#222222','none']};
+let tpl='navy';
+function mock(k){const[,c,l]=T[k],side=l==='left'||l==='right',sx=l==='right'?136:0,x=l==='left'?76:14,w=side?110:172;
+ let o='<svg viewBox="0 0 200 283" font-family="Arial"><rect width="200" height="283" fill="#fff"/>';
+ const R=(a,b,c2,h,f)=>o+=`<rect x="${a}" y="${b}" width="${c2}" height="${h}" fill="${f}"/>`,t=(a,b,v,n,f)=>o+=`<text x="${a}" y="${b}" font-size="${n}" font-weight="bold" fill="${f}">${v}</text>`,lines=(a,b,c2,n,f)=>{for(let i=0;i<n;i++)R(a,b+i*7,c2-(i%3)*9,2,f)};
+ let y=24;
+ if(side){R(sx,0,64,283,c);R(sx+16,12,32,42,'#cbd3e1');t(sx+8,68,'BUDI SANTOSO',6,'#fff');['Tentang saya','Biodata','Kontak'].forEach((h,i)=>{t(sx+8,88+i*55,h,6,'#f29a1f');lines(sx+8,94+i*55,48,5,'#ffffffaa')})}
+ else{if(l==='top')R(0,0,200,56,c);R(158,8,28,38,'#cbd3e1');t(14,24,'BUDI SANTOSO',11,l==='top'?'#fff':c);lines(14,32,110,3,l==='top'?'#ffffffaa':'#999');y=72}
+ [['PENGALAMAN',3],['PENDIDIKAN',1],['KEAHLIAN',1]].forEach(([h,n])=>{t(x,y,h,7,c);R(x,y+3,w,1,'#f29a1f');y+=13;for(let i=0;i<n;i++){t(x,y,h==='PENGALAMAN'?'Staf Penjualan':h==='PENDIDIKAN'?'SMK Contoh':'Microsoft Excel',5,'#222');lines(x,y+5,w,4,'#bbb');y+=38}y+=4});
+ return o+'</svg>'}
+function pick(k){tpl=k;$('#big').innerHTML=mock(k);[...$('#tpls').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k))}
+for(const k in T){const b=el('button',{innerHTML:mock(k)+T[k][0]},$('#tpls'));b.dataset.k=k;b.onclick=()=>pick(k)}
+pick(tpl);
+
+async function jpg(file,w,h){const img=await createImageBitmap(file);const s=Math.min(1,1600/Math.max(img.width,img.height));
+ const c=el('canvas',{width:w||img.width*s,height:h||img.height*s}),g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+ const z=w?Math.max(w/img.width,h/img.height):s;g.drawImage(img,(c.width-img.width*z)/2,(c.height-img.height*z)/2,img.width*z,img.height*z);return c.toDataURL('image/jpeg',.82)}
+
+async function build(withDocs){
+ if(!d.nama)throw Error('isi nama lengkap dulu');
+ const{PDFDocument,StandardFonts,rgb}=PDFLib,pdf=await PDFDocument.create();
+ const R=await pdf.embedFont(StandardFonts.Helvetica),B=await pdf.embedFont(StandardFonts.HelveticaBold);
+ const[,hex,L]=T[tpl],side=L==='left'||L==='right',main=rgb(...[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255)),ink=rgb(.1,.1,.1),white=rgb(1,1,1),acc=rgb(.95,.55,.1);
+ const W=595,H=842,SW=190,SX=L==='right'?W-SW:0;let pages=[],col;
+ const addPage=()=>{const p=pdf.addPage([W,H]);if(side)p.drawRectangle({x:SX,y:0,width:SW,height:H,color:main});pages.push(p)};
+ addPage();
+ const clean=s=>String(s).replace(/[–—]/g,'-').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[^\x20-\x7e\xa0-\xff]/g,'');
+ function text(t,size=10,font=R,color=col.color){
+  for(const para of String(t||'').split('\n')){if(!para.trim())continue;let line='';const out=[];
+   for(let word of clean(para).split(' ')){
+    while(font.widthOfTextAtSize(word,size)>col.w){let n=word.length;while(font.widthOfTextAtSize(word.slice(0,n),size)>col.w)n--;if(line)out.push(line);line='';out.push(word.slice(0,n));word=word.slice(n)}
+    const test=line?line+' '+word:word;if(font.widthOfTextAtSize(test,size)>col.w){out.push(line);line=word}else line=test}
+   out.push(line);
+   for(const l of out){if(col.y<40){if(col.side)return;col.i++;if(!pages[col.i])addPage();col.y=H-45}pages[col.i].drawText(l,{x:col.x,y:col.y,size,font,color});col.y-=size*1.4}}}
+ const head=t=>{if(!col.side&&col.y<90)col.y=0;col.y-=10;text(t.toUpperCase(),12,B,col.side?white:main);pages[col.i].drawLine({start:{x:col.x,y:col.y+8},end:{x:col.x+col.w,y:col.y+8},thickness:1.5,color:acc});col.y-=8};
+ const left={x:SX+18,y:H-30,w:SW-36,i:0,side:true,color:white},right=side?{x:L==='right'?22:SW+22,y:H-45,w:W-SW-44,i:0,color:ink}:{x:50,y:H-50,w:W-100,i:0,color:ink};
+ const bio=()=>[['Tempat, tanggal lahir',d.ttl],['Jenis kelamin',d.jk],['Status',d.status],['Agama',d.agama]].filter(x=>x[1]).forEach(([a,b])=>text(a+': '+b,9));
+ const contact=()=>[d.alamat,d.hp,d.mail].forEach(x=>text(x,9));
+ const photo=files.foto&&await pdf.embedJpg(await jpg(files.foto,300,400));
+ if(side){col=left;if(photo){pages[0].drawImage(photo,{x:SX+40,y:H-180,width:110,height:147});col.y=H-205}
+  text(d.nama.toUpperCase(),15,B);
+  if(d.tentang){head('Tentang saya');text(d.tentang,9)}head('Biodata');bio();if(d.sosmed){head('Media sosial');text(d.sosmed,9)}head('Kontak');contact();col=right}
+ else{col=right;const top=L==='top',c=top?white:ink;if(top)pages[0].drawRectangle({x:0,y:H-160,width:W,height:160,color:main});if(photo){pages[0].drawImage(photo,{x:W-125,y:H-135,width:75,height:100});col.w-=90}
+  text(d.nama.toUpperCase(),20,B,top?white:main);[d.alamat,d.hp,d.mail,d.sosmed].forEach(x=>text(x,9,R,c));text([d.ttl,d.jk,d.status,d.agama].filter(Boolean).join(' | '),9,R,c);col.y=Math.min(col.y,top?H-180:photo?H-150:col.y);col.w=W-100;if(d.tentang){head('Tentang saya');text(d.tentang)}}
+ for(const[k,[t]]of Object.entries(lists)){const items=d[k].filter(i=>i.f0||i.f1);if(!items.length)continue;head(t);
+  for(const i of items){text(i.f0,11,B);text([i.f1,i.f2].filter(Boolean).join(' | '));text((i.f3||'').split('\n').filter(x=>x.trim()).map(x=>'• '+x).join('\n'),9.5);col.y-=7}}
+ if(d.skill){head('Keahlian');for(const s of d.skill.split('\n').filter(x=>x.trim())){const[n,v]=s.split(':');text(n);if(+v){pages[col.i].drawRectangle({x:col.x,y:col.y+4,width:150*Math.min(100,+v)/100,height:4,color:acc});col.y-=8}}}
+ if(withDocs)for(const k of ['ktp','sim','ijazah','lain'])for(const f of files[k]||[]){
+  try{if(f.type==='application/pdf'){const src=await PDFDocument.load(await f.arrayBuffer());(await pdf.copyPages(src,src.getPageIndices())).forEach(p=>pdf.addPage(p))}
+   else{const im=await pdf.embedJpg(await jpg(f)),s=im.scaleToFit(W-80,H-80);pdf.addPage([W,H]).drawImage(im,{x:(W-s.width)/2,y:(H-s.height)/2,...s})}}
+  catch(e){throw Error(f.name+' tidak bisa dibaca (mungkin PDF terkunci)')}}
+ return pdf;
+}
+const fname=()=>'CV-'+d.nama.replace(/[^\w]+/g,'-')+'.pdf';
+run('#send',async()=>{if(!API)throw Error('email belum diaktifkan');const b64=await(await build(true)).saveAsBase64();if(b64.length>13e6)throw Error('file lebih dari 10 MB, kecilkan dokumennya lalu coba lagi');await api({action:'send',token,name:fname(),pdf:b64});say('Terkirim ke email kamu. Cek inbox atau spam.')});
+</script></body></html>

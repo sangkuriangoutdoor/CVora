@@ -56,7 +56,7 @@ const save=()=>{try{localStorage.cvdata=JSON.stringify(d)}catch(e){}};
 async function api(body){const r=await fetch(API,{method:'POST',body:JSON.stringify(body)});const j=await r.json();if(!j.ok)throw Error(j.error);return j}
 const run=(btn,fn)=>$(btn).onclick=async()=>{$(btn).disabled=true;say('Sebentar...');try{await fn()}catch(e){say('Gagal: '+e.message)}$(btn).disabled=false};
 const enter=()=>{$('#who').textContent=$('#email').value.trim()||'email terdaftar';$('#login').hidden=true;$('#app').hidden=false};
-run('#req',async()=>{await api({action:'otp',email:$('#email').value.trim()});$('#otpbox').hidden=false;say('Kode terkirim. Cek inbox atau spam.')});
+run('#req',async()=>{await api({action:'otp',email:$('#email').value.trim()});$('#otpbox').hidden=false;say('Kode terkirim. Kalau belum ada notif, buka folder SPAM lalu klik "Laporkan bukan spam".')});
 run('#ver',async()=>{token=(await api({action:'verify',email:$('#email').value.trim(),code:$('#otp').value.trim()})).token;enter();say('')});
 if(!API){$('#req').disabled=true;say('Layanan belum aktif. Coba lagi nanti.')}
 
